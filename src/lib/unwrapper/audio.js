@@ -1,3 +1,8 @@
+import { createMusic } from './music.js';
+
+const MUSIC = 0.2; // how loud the band is, and how loud under a cut scene
+const DUCKED = 0.07;
+
 // All sound is synthesised, so there is nothing to download.
 export function createAudio() {
 	let ctx;
@@ -6,8 +11,7 @@ export function createAudio() {
 	let muted = false;
 	let noise;
 	let timer;
-	let beat = 0;
-	let nextAt = 0;
+	let band;
 
 	function unlock() {
 		if (ctx) {
@@ -22,13 +26,13 @@ export function createAudio() {
 		const comp = ctx.createDynamicsCompressor();
 		master.connect(comp).connect(ctx.destination);
 		music = ctx.createGain();
-		music.gain.value = 0.16;
+		music.gain.value = MUSIC;
 		music.connect(master);
 		noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
 		const d = noise.getChannelData(0);
 		for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-		nextAt = ctx.currentTime + 0.1;
-		timer = setInterval(schedule, 60);
+		band = createMusic(ctx, music);
+		timer = setInterval(() => ctx.state === 'running' && band.tick(), 60);
 	}
 
 	const env = (g, t, a, peak, dur) => {
@@ -67,31 +71,7 @@ export function createAudio() {
 		s.stop(t + dur + 0.02);
 	}
 
-	// Two public-domain carols, as [midi note, eighth notes].
-	const JINGLE = [[76, 2], [76, 2], [76, 4], [76, 2], [76, 2], [76, 4], [76, 2], [79, 2], [72, 3], [74, 1], [76, 8], [77, 2], [77, 2], [77, 3], [77, 1], [77, 2], [76, 2], [76, 2], [76, 1], [76, 1], [76, 2], [74, 2], [74, 2], [76, 2], [74, 4], [79, 4],
-		[76, 2], [76, 2], [76, 4], [76, 2], [76, 2], [76, 4], [76, 2], [79, 2], [72, 3], [74, 1], [76, 8], [77, 2], [77, 2], [77, 3], [77, 1], [77, 2], [76, 2], [76, 2], [76, 1], [76, 1], [79, 2], [79, 2], [77, 2], [74, 2], [72, 8]];
-	const DECK_A = [[79, 3], [77, 1], [76, 2], [74, 2], [72, 2], [74, 2], [76, 2], [72, 2], [74, 1], [76, 1], [77, 1], [74, 1], [76, 3], [74, 1], [72, 2], [71, 2], [72, 4]];
-	const SONG = [...JINGLE, ...DECK_A, ...DECK_A];
-	const STEP = 0.158;
 	const hz = (m) => 440 * 2 ** ((m - 69) / 12);
-	function schedule() {
-		if (!ctx || ctx.state !== 'running') return;
-		if (nextAt < ctx.currentTime - 1) nextAt = ctx.currentTime + 0.05;
-		while (nextAt < ctx.currentTime + 0.25) {
-			const [n, len] = SONG[beat % SONG.length];
-			const at = Math.max(0, nextAt - ctx.currentTime);
-			const d = Math.min(1.1, len * STEP * 1.6);
-			tone(hz(n), hz(n), d, { type: 'triangle', vol: 0.5, at, out: music });
-			tone(hz(n + 12), hz(n + 12), d * 0.6, { vol: 0.22, at, out: music });
-			if (len >= 2) {
-				const root = n >= 77 ? 53 : n === 74 || n === 71 || n === 79 ? 55 : 48;
-				tone(hz(root), hz(root), 0.3, { type: 'triangle', vol: 0.45, at, out: music });
-			}
-			nextAt += len * STEP;
-			beat++;
-		}
-	}
-
 	const sfx = {
 		rip() {
 			const d = 0.16 + Math.random() * 0.14;
@@ -195,7 +175,7 @@ export function createAudio() {
 			sfx[name]?.(...a);
 		},
 		duck(on) {
-			if (ctx) music.gain.setTargetAtTime(on ? 0.05 : 0.16, ctx.currentTime, 0.3);
+			if (ctx) music.gain.setTargetAtTime(on ? DUCKED : MUSIC, ctx.currentTime, 0.3);
 		},
 		setMuted(m) {
 			muted = m;
