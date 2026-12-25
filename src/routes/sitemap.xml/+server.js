@@ -11,7 +11,8 @@ export const GET = async () => {
 	return await sitemap.response({
 		origin: 'https://bjl.fyi',
         excludePatterns: [
-            '^/projects$'
+            '^/projects$',
+            '^/unwrapper'
         ],
         paramValues: {
             '/projects/[slug]': projectSlugs
